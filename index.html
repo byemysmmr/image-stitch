@@ -485,27 +485,42 @@ function placeIn(c){
   var k = base * it.zoom / 100, dw = it.iw * k, dh = it.ih * k;
   return { x:c.x + (c.w - dw) * it.px / 100, y:c.y + (c.h - dh) * it.py / 100, w:dw, h:dh, slackX:c.w - dw, slackY:c.h - dh };
 }
-/* mode: true = 미리보기, 'jpg' = JPG 저장(투명 무시), false = PNG 저장 */
+/* 칸 경계를 화면(또는 저장 파일)의 정수 픽셀에 맞춘다.
+   경계가 630.5 같은 소수 자리에 걸리면 그 줄이 반쯤 비어 배경색(흰색)이 실선처럼 비친다.
+   이웃한 두 칸은 같은 경계값을 반올림하므로 틈도 겹침도 없이 맞닿는다. */
+function snapCell(c, kx, ky){
+  var x0 = Math.round(c.x * kx), y0 = Math.round(c.y * ky);
+  var x1 = Math.round((c.x + c.w) * kx), y1 = Math.round((c.y + c.h) * ky);
+  return { x:x0, y:y0, w:Math.max(1, x1 - x0), h:Math.max(1, y1 - y0), item:c.item };
+}
+/* mode: true = 미리보기, 'jpg' = JPG 저장, 'png' = PNG 저장·복사 */
 function paint(ctx, L, k, mode){
+  var cw = ctx.canvas.width, ch = ctx.canvas.height;
+  var kx = cw / L.W, ky = ch / L.H;     // 미리보기는 가로세로를 따로 반올림해서 배율이 아주 조금 다를 수 있다
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
   var transparent = S.trans && S.fmt === 'png' && mode !== 'jpg';   // 미리보기·저장·복사 모두 같은 규칙
-  if(!transparent){ ctx.fillStyle = S.bg; ctx.fillRect(0, 0, L.W, L.H); }
+  if(!transparent){ ctx.fillStyle = S.bg; ctx.fillRect(0, 0, cw, ch); }
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  // 칸은 픽셀 단위(배율 k를 곱한 뒤 반올림)로 그린다
   L.cells.forEach(function(c){
     var im = IMG[c.item.id]; if(!im) return;
-    var p = placeIn(c);
-    ctx.save(); roundRectPath(ctx, c.x, c.y, c.w, c.h, S.rad); ctx.clip();
+    var d = snapCell(c, kx, ky), p = placeIn(d);
+    ctx.save();
+    if(S.rad > 0) roundRectPath(ctx, d.x, d.y, d.w, d.h, S.rad * k);
+    else { ctx.beginPath(); ctx.rect(d.x, d.y, d.w, d.h); }
+    ctx.clip();
     ctx.drawImage(im, p.x, p.y, p.w, p.h);
     ctx.restore();
   });
-  EXTRAS.forEach(function(fn){ ctx.save(); fn(ctx, L, k); ctx.restore(); });
+  // 덧그리기(EXTRAS)는 캔버스 좌표(px)로 그리도록 배율을 걸어 둔다
+  EXTRAS.forEach(function(fn){ ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0); fn(ctx, L, k); ctx.restore(); });
   if(mode === true && sel && L.cells.length > 1){
     L.cells.forEach(function(c){
       if(c.item.id !== sel) return;
-      ctx.save(); ctx.lineWidth = 2 / k; ctx.strokeStyle = '#2f6bff'; ctx.setLineDash([6 / k, 4 / k]);
-      roundRectPath(ctx, c.x + 1/k, c.y + 1/k, c.w - 2/k, c.h - 2/k, Math.max(0, S.rad - 1/k));
+      var d = snapCell(c, kx, ky), dpr = Math.max(1, Math.round(ctx.canvas.width / parseFloat(ctx.canvas.style.width || ctx.canvas.width)));
+      ctx.save(); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = '#2f6bff'; ctx.setLineDash([6 * dpr, 4 * dpr]);
+      roundRectPath(ctx, d.x + dpr, d.y + dpr, d.w - 2 * dpr, d.h - 2 * dpr, Math.max(0, S.rad * k - dpr));
       ctx.stroke(); ctx.restore();
     });
   }
