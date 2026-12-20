@@ -27,7 +27,6 @@
     padding:0 10px 0 14px;background:#fff;border-bottom:1px solid var(--line);}
   .top .l,.top .r{display:flex;align-items:center;gap:8px;min-width:0;}
   .word{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;letter-spacing:.16em;white-space:nowrap;}
-  .word i{font-style:normal;font-size:14px;letter-spacing:0;}
   .pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border:1px solid var(--line-2);border-radius:99px;font-size:11px;color:var(--ink-3);
     white-space:nowrap;font-variant-numeric:tabular-nums;}
   .vr{width:1px;height:20px;background:var(--line);margin:0 4px;}
@@ -154,14 +153,14 @@
     .side{overflow:visible;border-right:0;}
     .stat .lbl{display:none;}
   }
-  @media (max-width:520px){ .word span,.pill,.sep{display:none;} }
+  @media (max-width:520px){ .pill,.sep{display:none;} }
 </style>
 </head>
 <body>
 
 <header class="top">
   <div class="l">
-    <span class="word"><i>✦</i><span>IMAGE STITCH</span></span>
+    <span class="word"><span>IMAGE STITCH</span></span>
     <span class="pill" id="pillCount">그림 0장</span>
     <i class="vr"></i>
     <button class="icon" type="button" id="bUndo" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">
@@ -218,6 +217,7 @@
         <div class="fld"><div class="seg" id="segSize"><button type="button" data-v="auto" aria-pressed="true">그림 비율대로</button><button type="button" data-v="fixed">크기 직접 정하기</button></div></div>
         <div id="boxAuto">
           <div class="fld"><label for="nBase" id="baseLab">높이</label><div class="inp"><input type="number" id="nBase" min="64" max="8000" step="1" value="1200"><i>px</i></div></div>
+          <label class="chk" style="margin:-4px 0 4px"><input type="checkbox" id="cNative" checked>원본 크기 그대로</label>
           <p class="tip" id="autoHint"></p>
         </div>
         <div id="boxFixed" hidden>
@@ -296,7 +296,7 @@ var MAXSIDE = 8000;
 var DEF = {
   v:1,
   layout:'row', cols:2,
-  sizeMode:'auto', base:1200, W:2048, H:1024, lock:false,
+  sizeMode:'auto', base:1200, baseAuto:true, W:2048, H:1024, lock:false,
   gap:0, pad:0, rad:0, bg:'#ffffff', trans:false,
   fmt:'png', q:92,
   items:[]      // {id, name, iw, ih, fit, zoom, px, py, weight}
@@ -435,12 +435,31 @@ function find(id){ for(var i = 0; i < S.items.length; i++) if(S.items[i].id === 
 /* ---------------- 칸 계산 → { W, H, cells:[{x,y,w,h,item}] } ---------------- */
 function clampSize(n){ return Math.max(16, Math.min(MAXSIDE, Math.round(n))); }
 function isAuto(){ return S.sizeMode === 'auto' && S.layout !== 'grid'; }
+/* 원본 크기: 가로로 이을 땐 가장 낮은 그림의 높이, 세로로 쌓을 땐 가장 좁은 그림의 폭에 맞춘다.
+   어떤 그림도 원본보다 커지지 않아서(늘리지 않아서) 흐려지지 않는다 */
+function nativeBase(){
+  var row = S.layout === 'row', m = Infinity;
+  S.items.forEach(function(it){ m = Math.min(m, row ? it.ih : it.iw); });
+  return clampSize((isFinite(m) ? m : 1200) + 2 * S.pad);
+}
+function autoLength(base){
+  var row = S.layout === 'row', inner = Math.max(1, base - 2*S.pad), len = 2*S.pad + S.gap*(S.items.length - 1);
+  S.items.forEach(function(it){ len += row ? it.iw * inner / it.ih : it.ih * inner / it.iw; });
+  return len;
+}
 function layout(){
   var its = S.items, n = its.length, gap = S.gap, pad = S.pad, W, H, cells = [];
   if(!n) return { W:S.W, H:S.H, cells:cells };
   if(isAuto()){
-    var base = clampSize(S.base);
-    if(S.layout === 'row'){
+    var row = S.layout === 'row';
+    var base = S.baseAuto ? nativeBase() : clampSize(S.base);
+    // 이어 붙인 길이가 최대 크기(8000px)를 넘으면 전체를 같은 비율로 줄인다 (잘리지 않게)
+    var len = autoLength(base);
+    if(len > MAXSIDE){
+      var fixedPart = 2*pad + gap*(n-1), inner = base - 2*pad;
+      base = Math.floor(2*pad + inner * Math.max(0, MAXSIDE - fixedPart) / Math.max(1, len - fixedPart));
+    }
+    if(row){
       var ih = Math.max(1, base - 2*pad), x = pad;
       its.forEach(function(it){ var w = it.iw * ih / it.ih; cells.push({x:x, y:pad, w:w, h:ih, item:it}); x += w + gap; });
       W = clampSize(x - gap + pad); H = base;
@@ -449,7 +468,7 @@ function layout(){
       its.forEach(function(it){ var h = it.ih * iw / it.iw; cells.push({x:pad, y:y, w:iw, h:h, item:it}); y += h + gap; });
       W = base; H = clampSize(y - gap + pad);
     }
-    return { W:W, H:H, cells:cells };
+    return { W:W, H:H, cells:cells, base:base };
   }
   W = clampSize(S.W); H = clampSize(S.H);
   var aw = Math.max(1, W - 2*pad), ah = Math.max(1, H - 2*pad);
@@ -493,6 +512,23 @@ function snapCell(c, kx, ky){
   var x1 = Math.round((c.x + c.w) * kx), y1 = Math.round((c.y + c.h) * ky);
   return { x:x0, y:y0, w:Math.max(1, x1 - x0), h:Math.max(1, y1 - y0), item:c.item };
 }
+/* 그림을 절반 넘게 줄여 그리면 브라우저에 따라 계단 현상·자글거림이 생긴다.
+   그래서 그림마다 반씩 줄인 사본을 만들어 두고, 그릴 크기보다 크면서 가장 가까운 사본에서 그린다 */
+var MIP = {};
+function pickLevel(id, im, w, h){
+  var lv = MIP[id] || (MIP[id] = [im]), i = 0;
+  while(true){
+    var cur = lv[i], cw = cur.naturalWidth || cur.width, chh = cur.naturalHeight || cur.height;
+    if(cw / 2 < w || chh / 2 < h || cw < 4 || chh < 4) return cur;
+    if(!lv[i + 1]){
+      var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(cw / 2)); c.height = Math.max(1, Math.round(chh / 2));
+      var x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(cur, 0, 0, c.width, c.height);
+      lv[i + 1] = c;
+    }
+    i++;
+  }
+}
 /* mode: true = 미리보기, 'jpg' = JPG 저장, 'png' = PNG 저장·복사 */
 function paint(ctx, L, k, mode){
   var cw = ctx.canvas.width, ch = ctx.canvas.height;
@@ -510,7 +546,7 @@ function paint(ctx, L, k, mode){
     if(S.rad > 0) roundRectPath(ctx, d.x, d.y, d.w, d.h, S.rad * k);
     else { ctx.beginPath(); ctx.rect(d.x, d.y, d.w, d.h); }
     ctx.clip();
-    ctx.drawImage(im, p.x, p.y, p.w, p.h);
+    ctx.drawImage(pickLevel(c.item.id, im, p.w, p.h), p.x, p.y, p.w, p.h);
     ctx.restore();
   });
   // 덧그리기(EXTRAS)는 캔버스 좌표(px)로 그리도록 배율을 걸어 둔다
@@ -580,7 +616,9 @@ function syncPanel(){
   $('autoHint').textContent = S.layout === 'row'
     ? '그림을 자르지 않고 원래 비율 그대로 옆으로 이어요. 가로 길이는 그림에 따라 정해져요.'
     : '그림을 자르지 않고 원래 비율 그대로 아래로 이어요. 세로 길이는 그림에 따라 정해져요.';
-  if(document.activeElement !== $('nBase')) $('nBase').value = S.base;
+  var lb = (isAuto() && S.items.length) ? layout().base : null;
+  if(document.activeElement !== $('nBase')) $('nBase').value = (S.baseAuto && lb) ? lb : S.base;
+  $('cNative').checked = S.baseAuto;
   if(document.activeElement !== $('nW')) $('nW').value = S.W;
   if(document.activeElement !== $('nH')) $('nH').value = S.H;
   $('cLock').checked = S.lock;
@@ -711,7 +749,12 @@ function numIn(id, fn){
   $(id).addEventListener('input', function(){ var v = parseInt(this.value, 10); if(v >= 16){ fn(Math.min(MAXSIDE, v)); syncPanel(); draw(); } });
   $(id).addEventListener('change', function(){ syncPanel(); commit(); });
 }
-numIn('nBase', function(v){ S.base = v; });
+numIn('nBase', function(v){ S.base = v; S.baseAuto = false; });
+$('cNative').addEventListener('change', function(){
+  var lb = (isAuto() && S.items.length) ? layout().base : null;
+  if(!this.checked && lb) S.base = lb;   // 끄면 지금 크기에서 시작
+  S.baseAuto = this.checked; syncPanel(); draw(); commit();
+});
 numIn('nW', function(v){ if(S.lock && S.W) S.H = clampSize(v * S.H / S.W); S.W = v; });
 numIn('nH', function(v){ if(S.lock && S.H) S.W = clampSize(v * S.W / S.H); S.H = v; });
 $('cLock').addEventListener('change', function(){ S.lock = this.checked; save(); commit(); });
