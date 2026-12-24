@@ -269,7 +269,7 @@
               </div>
             </section>
             <section class="cg" data-g="ios">
-              <button class="grp" type="button"><svg class="chev" viewBox="0 0 16 16" fill="currentColor"><path d="M6.22 3.22a.749.749 0 0 1 1.06 0l4.25 4.25a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.042-.018.749.749 0 0 1-.018-1.042L9.94 8 6.22 4.28a.749.749 0 0 1 0-1.06Z"/></svg>아이폰 조정<i class="mod"></i></button>
+              <button class="grp" type="button"><svg class="chev" viewBox="0 0 16 16" fill="currentColor"><path d="M6.22 3.22a.749.749 0 0 1 1.06 0l4.25 4.25a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.042-.018.749.749 0 0 1-.018-1.042L9.94 8 6.22 4.28a.749.749 0 0 1 0-1.06Z"/></svg>조정<i class="mod"></i></button>
               <div class="gb">
                 <div class="crow"><span>노출</span><input type="range" id="rIExp" min="-100" max="100" step="1" value="0"><output></output></div>
                 <div class="crow"><span>휘도</span><input type="range" id="rIBril" min="-100" max="100" step="1" value="0"><output></output></div>
@@ -608,9 +608,6 @@ function levelIdx(id, im, w, h){
   }
 }
 
-/* ---------------- 색감: 색상 일치 · 색조/채도 · 명도/대비 · 아이폰 조정 ----------------
-   네 보정을 위에서 아래 순서로 이어 붙인 결과를 33×33×33 색 표(3D LUT)로 한 번 계산해 두고,
-   그림의 모든 픽셀은 표에서 찾아 바꾼다. 미리보기는 보이는 크기의 사본만, 저장할 때만 원본 크기를 바꾼다. */
 var HS_KEYS = [['hue','sat','lig']];
 for(var hr = 1; hr <= 6; hr++) HS_KEYS.push(['h' + hr, 's' + hr, 'l' + hr]);
 var HS_NAMES = ['마스터', '빨강 계열', '노랑 계열', '녹색 계열', '녹청 계열', '파랑 계열', '마젠타 계열'];
@@ -711,8 +708,6 @@ function bcAdjust(c, P){
   if(P.bri){ var gm = Math.pow(2, -P.bri / 100); c[0] = Math.pow(c[0], gm); c[1] = Math.pow(c[1], gm); c[2] = Math.pow(c[2], gm); }
   if(P.con){ var f = Math.pow(2, P.con / 100); c[0] = clamp01((c[0] - 0.5) * f + 0.5); c[1] = clamp01((c[1] - 0.5) * f + 0.5); c[2] = clamp01((c[2] - 0.5) * f + 0.5); }
 }
-/* ---- 아이폰 조정 (사진 앱의 이름과 순서) ----
-   노출·따뜻함·색조는 빛(선형) 단계에서, 명암 항목은 밝기 곡선 하나로 묶어 색은 그대로 두고 밝기만, 채도·활기는 마지막에 */
 function shoulder(x, kn){ return x <= kn ? x : kn + (1 - kn) * Math.tanh((x - kn) / (1 - kn)); }
 function toneCurve(Y, P){
   var bp = P.iBp / 100, bril = P.iBril / 100;
