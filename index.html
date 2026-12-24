@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>이미지 이어붙이기</title>
+<title>만약 편집기</title>
 <meta name="description" content="@aksdifr">
 <style>
   @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
@@ -365,17 +365,6 @@
 <script>
 (function(){
 'use strict';
-/* ============================================================
-   이미지 이어붙이기
-   - 설정(S)은 숫자·글자만 담아 localStorage 에, 그림 파일은 IndexedDB 에 둔다.
-   - 그리기는 paint() 하나가 맡는다. 미리보기와 저장이 같은 함수를 쓰고 배율만 다르다.
-   - 되돌리기는 S 의 사본을 쌓아 둔다. 뺀 그림의 파일은 되돌릴 수 있게 남겨 두고,
-     다음에 페이지를 열 때 어디에도 안 쓰이는 파일만 정리한다.
-   - 기능을 더할 자리:
-       · 칸 계산          → layout()  (새 배치는 갈래 하나 추가)
-       · 칸 위에 덧그리기  → EXTRAS 배열에 함수 추가 (글자, 테두리, 서명 등)
-       · 설정 항목         → DEF 에 기본값 + 패널에 컨트롤 + 아래 '설정 컨트롤'에 연결
-   ============================================================ */
 var $ = function(id){ return document.getElementById(id); };
 var KEY = 'stitch-v1', UIKEY = 'stitch-ui-v1';
 var MAXSIDE = 8000;
